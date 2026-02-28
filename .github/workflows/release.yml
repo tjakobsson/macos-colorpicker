@@ -1,0 +1,64 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+  # Allow manual trigger for testing
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Print build info
+        run: |
+          swift --version
+          xcodebuild -version
+          xcrun --show-sdk-path
+
+      - name: Build app bundle
+        run: make build
+
+      - name: Verify binary
+        run: |
+          file build/ColorPicker.app/Contents/MacOS/ColorPicker
+          ls -la build/ColorPicker.app/Contents/MacOS/ColorPicker
+
+      - name: Create ZIP archive
+        run: |
+          cd build
+          zip -r ColorPicker-macOS.zip ColorPicker.app
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ColorPicker-macOS
+          path: build/ColorPicker-macOS.zip
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/ColorPicker-macOS.zip
+          generate_release_notes: true
+          body: |
+            ## Installation
+
+            1. Download `ColorPicker-macOS.zip` below
+            2. Unzip and move `ColorPicker.app` to your Applications folder
+            3. Right-click the app and choose **Open** (required for unsigned apps)
+            4. Grant **Accessibility** permission when prompted (System Settings > Privacy & Security > Accessibility)
+
+            > **Note:** This app is not code-signed or notarized. macOS will warn you on first launch.
+            > Right-click > Open, or go to System Settings > Privacy & Security > Open Anyway.
